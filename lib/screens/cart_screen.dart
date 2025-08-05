@@ -1,14 +1,121 @@
+// lib/screens/cart_screen.dart
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import '../models/cart.dart'; // CartProvider'ı import edin
+import 'package:provider/provider.dart'; // Sepet yönetimi için Provider kullanıyorsanız
+import '../models/order.dart'; // Order modelinizi import edin
+import '../models/cart.dart'; // Cart modelinizi import edin (eğer varsa)
+import '../services/send_email_service.dart'; // Yeni e-posta servisimizi import edin
 
-class CartScreen extends StatelessWidget {
+class CartScreen extends StatefulWidget {
   const CartScreen({super.key});
 
   @override
+  State<CartScreen> createState() => _CartScreenState();
+}
+
+class _CartScreenState extends State<CartScreen> {
+  // Bu metod, sipariş tamamlama butonuna basıldığında çalışır
+  Future<void> _completeOrder() async {
+    // 1. Kullanıcıya bir yükleniyor göstergesi göster
+    showDialog(
+      context: context,
+      barrierDismissible: false, // Kullanıcının diyaloğu kapatmasını engelle
+      builder: (BuildContext context) {
+        return const Center(child: CircularProgressIndicator());
+      },
+    );
+
+    try {
+      // 2. Sepet verilerini ve müşteri bilgilerini al
+      // Bu kısım sizin uygulamanızdaki sepet ve müşteri bilgilerini nasıl aldığınıza göre değişir.
+      // Örnek olarak sabit veriler kullanılmıştır.
+      // Gerçek uygulamada: CartProvider'dan veya bir formdan alınır.
+
+      // Örnek sepet öğeleri (kendi Cart modelinize göre uyarlayın)
+      final cart = Provider.of<Cart>(context, listen: false); // Eğer Provider kullanıyorsanız
+
+      final List<Map<String, dynamic>> itemsForEmail = cart.items.values.map((cartItem) {
+        return {
+          'name': cartItem.title,
+          'quantity': cartItem.quantity,
+          'price': cartItem.price,
+        };
+      }).toList();
+
+      final double totalAmount = cart.totalAmount;
+
+      // Müşteri bilgileri (gerçek uygulamada bir formdan veya kullanıcı profilinden alınır)
+      final String customerName = 'Burak Arda'; // Örnek müşteri adı
+      final String customerEmail = 'deneme@example.com'; // Müşterinin e-posta adresi (bu mailde işletme sahibine gönderilecek)
+      final String customerPhone = '5321234567'; // Örnek telefon numarası
+      final String deliveryAddress = 'Örnek Cad. No: 123, Örnek Mah., Bursa'; // Örnek teslimat adresi
+      final String orderNotes = 'Lütfen kapıya bırakın.'; // Örnek sipariş notu
+
+      final String orderId = 'ORD-${DateTime.now().millisecondsSinceEpoch}'; // Benzersiz sipariş ID'si
+
+      // Order modelini oluştur
+      final newOrder = Order(
+        id: orderId,
+        customerName: customerName,
+        customerEmail: customerEmail,
+        customerPhone: customerPhone,
+        deliveryAddress: deliveryAddress,
+        items: itemsForEmail,
+        totalAmount: totalAmount,
+        notes: orderNotes,
+      );
+
+      // 3. E-posta gönderme servisini çağır
+      bool emailSent = await EmailService.sendOrderConfirmationEmail(
+        ownerEmail: 'bb.burak.bb2004@gmail.com', // <-- KENDİ E-POSTA ADRESİNİZİ BURAYA GİRİN
+        ownerEmailPassword: 'ggjz vqbc svft ftwk', // <-- KOPYALADIĞINIZ UYGULAMA ŞİFRESİNİ BURAYA GİRİN
+        customerName: newOrder.customerName,
+        customerEmail: newOrder.customerEmail,
+        customerPhone: newOrder.customerPhone,
+        deliveryAddress: newOrder.deliveryAddress,
+        items: newOrder.items,
+        totalAmount: newOrder.totalAmount,
+        notes: newOrder.notes,
+        orderId: newOrder.id,
+      );
+
+      // Yükleniyor göstergesini kapat
+      if (mounted) {
+        Navigator.of(context).pop();
+      }
+
+      // 4. Sonuçları kullanıcıya bildir
+      if (emailSent) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Siparişiniz alındı, işletmeye bildirim gönderildi!')),
+          );
+          cart.clearCart(); // Sepeti temizle (eğer provider kullanıyorsanız)
+          // Opsiyonel: Sipariş onay ekranına yönlendir
+          // Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (ctx) => OrderConfirmationScreen(order: newOrder)));
+        }
+      } else {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Sipariş alındı ancak bildirim gönderilirken bir sorun oluştu. Lütfen tekrar deneyin.')),
+          );
+        }
+      }
+    } catch (error) {
+      // Herhangi bir beklenmedik hata durumunda
+      debugPrint('Sipariş tamamlama sırasında bir hata oluştu: $error');
+      if (mounted) {
+        Navigator.of(context).pop(); // Yükleniyor göstergesini kapat
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Bir hata oluştu: ${error.toString()}.')),
+        );
+      }
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    // CartProvider'ı dinliyoruz, böylece sepetteki değişiklikler UI'ya yansır.
-    final cart = Provider.of<CartProvider>(context);
+    // Cart modelini dinle (eğer Provider kullanıyorsanız)
+    final cart = Provider.of<Cart>(context);
 
     return Scaffold(
       appBar: AppBar(
@@ -16,180 +123,99 @@ class CartScreen extends StatelessWidget {
       ),
       body: Column(
         children: <Widget>[
-          Expanded(
-            child: cart.items.isEmpty
-                ? Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.shopping_cart_outlined, size: 80, color: Theme.of(context).primaryColor.withOpacity(0.5)),
-                        const SizedBox(height: 16),
-                        Text(
-                          'Sepetinizde ürün bulunmamaktadır.',
-                          style: TextStyle(fontSize: 18, color: Colors.grey[600]),
-                        ),
-                      ],
+          // Sepet özeti veya ürün listesi burada gösterilebilir
+          Card(
+            margin: const EdgeInsets.all(15),
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: <Widget>[
+                  const Text(
+                    'Toplam',
+                    style: TextStyle(fontSize: 20),
+                  ),
+                  const Spacer(),
+                  Chip(
+                    label: Text(
+                      '${cart.totalAmount.toStringAsFixed(2)} TL', // Toplam tutarı göster
+                      style: TextStyle(
+                        color: Theme.of(context).primaryTextTheme.titleLarge?.color,
+                      ),
                     ),
-                  )
-                : ListView.builder(
-                    itemCount: cart.items.length,
-                    itemBuilder: (context, index) {
-                      final cartItem = cart.items.values.elementAt(index);
-                      return Card(
-                        margin: const EdgeInsets.symmetric(vertical: 4.0, horizontal: 8.0),
-                        color: Theme.of(context).cardTheme.color, // Tema rengini kullan
-                        child: Padding(
-                          padding: const EdgeInsets.all(8.0),
-                          child: Row(
-                            children: [
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(8.0),
-                                child: Image.network(
-                                  cartItem.product.imageUrl,
-                                  width: 60,
-                                  height: 60,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (context, error, stackTrace) =>
-                                      const Icon(Icons.broken_image, size: 60),
-                                ),
-                              ),
-                              const SizedBox(width: 12.0),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      cartItem.product.name,
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 16.0,
-                                        color: Theme.of(context).primaryColor,
-                                      ),
-                                    ),
-                                    Text(
-                                      '${cartItem.product.price.toStringAsFixed(2)} TL',
-                                      style: const TextStyle(fontSize: 14.0, color: Colors.black87),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Row(
-                                children: [
-                                  IconButton(
-                                    icon: const Icon(Icons.remove_circle_outline),
-                                    color: Theme.of(context).primaryColor,
-                                    onPressed: () {
-                                      cart.decreaseQuantity(cartItem.product.id);
-                                    },
-                                  ),
-                                  Text(
-                                    cartItem.quantity.toString(),
-                                    style: const TextStyle(fontSize: 16.0, fontWeight: FontWeight.bold),
-                                  ),
-                                  IconButton(
-                                    icon: const Icon(Icons.add_circle_outline),
-                                    color: Theme.of(context).primaryColor,
-                                    onPressed: () {
-                                      cart.increaseQuantity(cartItem.product.id);
-                                    },
-                                  ),
-                                  IconButton(
-                                    icon: const Icon(Icons.delete_outline),
-                                    color: Colors.red,
-                                    onPressed: () {
-                                      cart.removeItem(cartItem.product.id);
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        SnackBar(
-                                          content: Text('${cartItem.product.name} sepetten kaldırıldı.'),
-                                          duration: const Duration(seconds: 1),
-                                        ),
-                                      );
-                                    },
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
+                    backgroundColor: Theme.of(context).primaryColor,
                   ),
-          ),
-          // Toplam Fiyat ve Siparişi Tamamla Butonu
-          if (cart.itemCount > 0)
-            Container(
-              padding: const EdgeInsets.all(16.0),
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surface, // Yüzey rengini kullan
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black12,
-                    blurRadius: 6.0,
-                    offset: Offset(0, -3),
-                  ),
-                ],
-              ),
-              child: Column(
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'Toplam:',
-                        style: TextStyle(
-                          fontSize: 20.0,
-                          fontWeight: FontWeight.bold,
-                          color: Theme.of(context).primaryColor,
-                        ),
-                      ),
-                      Text(
-                        '${cart.totalPrice.toStringAsFixed(2)} TL',
-                        style: const TextStyle(
-                          fontSize: 20.0,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.black87,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16.0),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      onPressed: () {
-                        // Sipariş onaylama mantığı burada olacak
-                        cart.clearCart(); // Şimdilik sepeti temizleyelim
-                        showDialog(
-                          context: context,
-                          builder: (ctx) => AlertDialog(
-                            title: const Text('Siparişiniz Alındı!'),
-                            content: const Text('Siparişiniz başarıyla alınmıştır. En kısa sürede hazırlanacaktır.'),
-                            actions: <Widget>[
-                              TextButton(
-                                child: Text('Tamam', style: TextStyle(color: Theme.of(context).primaryColor)),
-                                onPressed: () {
-                                  Navigator.of(ctx).pop();
-                                  Navigator.of(context).pop(); // Sepet ekranından çıkış yap
-                                },
-                              ),
-                            ],
-                          ),
-                        );
-                      },
-                      icon: const Icon(Icons.local_cafe), // veya Icons.payment
-                      label: const Text('Siparişi Tamamla'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Theme.of(context).primaryColor,
-                        foregroundColor: Theme.of(context).colorScheme.onPrimary,
-                        padding: const EdgeInsets.symmetric(vertical: 12.0),
-                        textStyle: const TextStyle(fontSize: 18.0, fontWeight: FontWeight.bold),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
-                      ),
+                  // "Siparişi Onayla" butonu
+                  TextButton(
+                    onPressed: (cart.totalAmount <= 0) // Sepet boşsa butonu devre dışı bırak
+                        ? null
+                        : _completeOrder, // Siparişi tamamla fonksiyonunu çağır
+                    child: const Text('Siparişi Onayla'),
+                    // Stil ayarlamaları
+                    style: TextButton.styleFrom(
+                      foregroundColor: Theme.of(context).primaryColor,
                     ),
                   ),
                 ],
               ),
             ),
+          ),
+          const SizedBox(height: 10),
+          Expanded(
+            child: ListView.builder(
+              itemCount: cart.items.length,
+              itemBuilder: (ctx, i) {
+                final cartItem = cart.items.values.toList()[i];
+                final productId = cart.items.keys.toList()[i];
+                return Dismissible(
+                  key: ValueKey(productId), // Öğeyi benzersiz tanımlamak için anahtar
+                  background: Container(
+                    color: Theme.of(context).colorScheme.error,
+                    alignment: Alignment.centerRight,
+                    padding: const EdgeInsets.only(right: 20),
+                    margin: const EdgeInsets.symmetric(
+                      horizontal: 15,
+                      vertical: 4,
+                    ),
+                    child: const Icon(
+                      Icons.delete,
+                      color: Colors.white,
+                      size: 40,
+                    ),
+                  ),
+                  direction: DismissDirection.endToStart, // Sadece sağdan sola kaydırma
+                  onDismissed: (direction) {
+                    // Kaydırıldığında sepetten ürünü çıkar
+                    cart.removeItem(productId);
+                  },
+                  child: Card(
+                    margin: const EdgeInsets.symmetric(
+                      horizontal: 15,
+                      vertical: 4,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: ListTile(
+                        leading: CircleAvatar(
+                          child: Padding(
+                            padding: const EdgeInsets.all(5),
+                            child: FittedBox(
+                              child: Text('${cartItem.price}'),
+                            ),
+                          ),
+                        ),
+                        title: Text(cartItem.title),
+                        subtitle: Text(
+                          'Toplam: ${(cartItem.price * cartItem.quantity).toStringAsFixed(2)} TL',
+                        ),
+                        trailing: Text('${cartItem.quantity} x'),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          )
         ],
       ),
     );

@@ -11,6 +11,7 @@ dependencies:
   flutter:
     sdk: flutter
   cupertino_icons: ^1.0.8
+  mailer: ^6.0.0
   http: ^1.2.1 # Bu satırın diğerleriyle aynı hizada olduğundan emin olun
   provider: ^6.1.1
   badges: ^3.1.2

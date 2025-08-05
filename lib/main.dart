@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:lume_cafe/screens/home_screen.dart';
-import 'package:lume_cafe/models/cart.dart'; // CartProvider'ı import edin
+import 'package:lume_cafe/models/cart.dart';
 
 // Özel Lume Cafe Renkleri
-const Color lumePrimaryColor = Color(0xFF5C3B1E); // Koyu kahve tonu
-const Color lumeAccentColor = Color(0xFFF5DCB4); // Açık kahve/krem tonu
+const Color lumePrimaryColor = Color(0xFF5C3B1E);
+const Color lumeAccentColor = Color(0xFFF5DCB4);
 
 void main() {
   runApp(
@@ -23,8 +23,8 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Lume Cafe',
+      debugShowCheckedModeBanner: false, // Bu satırı ekleyin
       theme: ThemeData(
-        // 'primaryColorDark' yerine ColorScheme kullanıldı
         colorScheme: ColorScheme.light(
           primary: lumePrimaryColor,
           onPrimary: Colors.white,
@@ -34,28 +34,23 @@ class MyApp extends StatelessWidget {
           surface: Colors.white,
           error: Colors.red,
         ),
-        
         visualDensity: VisualDensity.adaptivePlatformDensity,
-        
-        appBarTheme: const AppBarTheme( // 'const' eklendi
+        appBarTheme: const AppBarTheme(
           backgroundColor: lumePrimaryColor,
           foregroundColor: lumeAccentColor,
         ),
-
         bottomNavigationBarTheme: BottomNavigationBarThemeData(
           selectedItemColor: lumePrimaryColor,
           unselectedItemColor: Colors.grey,
-          backgroundColor: lumeAccentColor.withOpacity(0.4), 
+          backgroundColor: lumeAccentColor.withOpacity(0.4),
         ),
-
-        cardTheme: CardThemeData( // 'CardThemeData' kullanıldı
-          color: lumeAccentColor.withOpacity(0.7), 
+        cardTheme: CardThemeData(
+          color: lumeAccentColor.withOpacity(0.7),
           elevation: 4.0,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(8.0),
           ),
         ),
-        
         chipTheme: ChipThemeData(
           selectedColor: lumePrimaryColor,
           labelStyle: TextStyle(
@@ -66,13 +61,12 @@ class MyApp extends StatelessWidget {
           ),
           backgroundColor: Colors.grey[200],
         ),
-        
-        textTheme: const TextTheme( // 'const' eklendi
+        textTheme: const TextTheme(
           bodyLarge: TextStyle(color: Colors.black87),
           bodyMedium: TextStyle(color: Colors.black87),
         ),
       ),
-      home: const HomeScreen(), // 'const' eklendi
+      home: const HomeScreen(),
     );
   }
 }
